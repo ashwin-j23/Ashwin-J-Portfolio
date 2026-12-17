@@ -16,13 +16,16 @@ Plain HTML / CSS / JavaScript — no framework, no build step.
 | `404.html` | Not-found page |
 | `vercel.json`, `_headers` | Security headers (CSP, HSTS, nosniff, frame-deny, referrer, permissions) |
 | `.well-known/security.txt` | How to report a security issue |
+| `headers-grade.js` | Grades HTTP security headers; powers the terminal's `headers` / `curl -I` command, which checks this site's own live headers |
 | `scripts/check-site.mjs` | Site checks: broken links/anchors, alt text, CSP-safe markup |
+| `scripts/test-headers-grade.mjs` | Tests for the grader; fails CI if the headers in `vercel.json` drop below A+ or `_headers` drifts from it |
 | `.github/workflows/ci.yml` | CI site checks on every push and pull request |
 
 ## Run locally
 ```bash
 python3 -m http.server 5500   # then open http://localhost:5500
 node scripts/check-site.mjs . # run the same checks as CI
+node scripts/test-headers-grade.mjs
 ```
 
 ## Deploy
@@ -30,7 +33,7 @@ node scripts/check-site.mjs . # run the same checks as CI
 **Vercel (recommended — security headers applied)**
 Connected to this repo — every push to `main` redeploys automatically. (Setup: Framework Preset: Other, no build command, output directory = root.)
 Commits must use the email linked to the GitHub account (`j.ashwinashwin2004@gmail.com`), otherwise Vercel blocks the deploy.
-Netlify / Cloudflare Pages work the same way. Headers come from `vercel.json` (Vercel) or `_headers` (Netlify / Cloudflare). Check the result at https://securityheaders.com.
+Netlify / Cloudflare Pages work the same way. Headers come from `vercel.json` (Vercel) or `_headers` (Netlify / Cloudflare). Check the result at https://securityheaders.com, or type `headers` in the site's terminal. Locally (`python3 -m http.server`) it grades F because only the deploy adds the headers.
 
 ## Updating
 - Text lives in `index.html`; colours are CSS variables at the top of `style.css`.
