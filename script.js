@@ -60,7 +60,7 @@ document.querySelectorAll("[data-fill]").forEach((el) => {
     help: () => [
       k("commands"),
       `  ${a("about")}  ${a("skills")}  ${a("projects")}  ${a("experience")}  ${a("education")}  ${a("contact")}  ${a("resume")}`,
-      `  ${a("whoami")}  ${a("neofetch")}  ${a("./server_audit.sh")}  ${a("nmap")}  ${a("docker ps")}`,
+      `  ${a("whoami")}  ${a("neofetch")}  ${a("./server_audit.sh")}  ${a("nmap")}  ${a("docker ps")}  ${a("headers")}`,
       `  ${a("systemctl status")} &lt;project&gt;  ·  ${a("open")} &lt;project&gt;  ·  ls · cat · history · clear`,
       d("↑/↓ history · Tab completes · Ctrl+L clears"),
     ],
@@ -84,6 +84,26 @@ document.querySelectorAll("[data-fill]").forEach((el) => {
       d("== server audit · arch =="), ["spin", "checking users & permissions", ok("users & permissions"), 650], ["spin", "reviewing open ports", ok("open ports reviewed"), 600],
       ["spin", "scanning auth log", bad(er("3 failed ssh logins · 203.0.113.7 blocked")), 650], ["spin", "file integrity /etc", ok("/etc unchanged"), 550], ["bar", "audit", 900], k("result: ") + `<span class="ok">healthy</span>` + d(" · ") + er("1 warning"),
     ],
+    // Reads this page's own response headers and grades them (headers-grade.js)
+    headers: () => {
+      if (typeof window.gradeHeaders !== "function") return [er("headers: grader not loaded")];
+      const url = location.origin + location.pathname.replace(/[^/]*$/, "");
+      return [d(`$ curl -sI ${esc(url)}`), ["task", "fetching response headers", async () => {
+        let r;
+        try { r = await fetch(url, { method: "HEAD", cache: "no-store", credentials: "omit" }); }
+        catch { return [er("could not reach the server") + d(" — offline?")]; }
+        const res = window.gradeHeaders(r.headers);
+        const mark = { pass: '<span class="ok">✔</span>', warn: '<span class="warn">!</span>', fail: '<span class="er">✗</span>' };
+        const pad = (t, n) => esc(t).padEnd(n, " ").replace(/ /g, "&nbsp;");
+        const gc = res.score >= 85 ? "ok" : res.score >= 55 ? "warn" : "er";
+        const out = [`HTTP ${r.status} ${d("· " + esc(new URL(url).host))}`];
+        res.checks.forEach((c) => out.push(`${mark[c.status]} <span title="${esc(c.name)}">${pad(c.short, 12)}</span>${d(esc(c.note))}`));
+        out.push(`${k("grade")} <span class="${gc}">${res.grade}</span> ${d(`· ${res.score}/100 · ${res.passed}/${res.total} checks passed`)}`);
+        if (res.passed === 0) out.push(d("no security headers here — running locally? production sets them in vercel.json"));
+        else out.push(d("verify independently: ") + link(`https://securityheaders.com/?q=${encodeURIComponent(url)}&followRedirects=on`, "securityheaders.com", 1));
+        return out;
+      }]];
+    },
     nmap: () => [d("Starting Nmap 7.95 ( https://nmap.org )"), ["spin", "scanning lab.local (10.0.0.12)", "Nmap scan report for lab.local (10.0.0.12)", 1000],
       d("PORT     STATE SERVICE VERSION"), `22/tcp   <span class="ok">open</span>     ssh     OpenSSH 9.8`, `80/tcp   <span class="ok">open</span>     http    nginx 1.27`, `443/tcp  <span class="ok">open</span>     https   nginx 1.27`, `3306/tcp ${er("closed")}   mysql`, `8080/tcp ${er("filtered")} http-proxy`, d("3 open · 1 closed · 1 filtered · 1.02 s")],
     docker: (args) => (args[0] === "ps" ? [d("NAMES          STATUS        PORTS"), "may-be-api     Up 2 hours    :8080", "reelsmith-web  Up 5 hours    :3000", "muse-api       Up 1 day      :8000"]
@@ -123,6 +143,7 @@ document.querySelectorAll("[data-fill]").forEach((el) => {
     exit: () => ["no exit — but there is " + a("contact")],
     clear: () => { out.innerHTML = ""; return null; },
   };
+  C.curl = (args) => (args.some((x) => /^-[a-z]*I[a-z]*$|^--head$/.test(x)) ? C.headers() : [d("usage: curl -I  ·  checks this site's security headers")]);
   C.studies = C.studying; C.work = C.experience; C.cv = C.resume; C.man = C.help;
   C["server_audit.sh"] = C["./server_audit.sh"]; C["contact.sh"] = C["./contact.sh"]; C.uname = () => ["Linux arch 6.x x86_64 GNU/Linux"];
   const NAMES = Object.keys(C);
@@ -144,6 +165,14 @@ document.querySelectorAll("[data-fill]").forEach((el) => {
         const el = line(`<span class="sp">${SPIN[0]}</span> ${d(x)}`, "in");
         if (!reduce) for (let t = 0, i = 0; t < ms; t += 80, i++) { if (g !== gen) break; el.firstChild.textContent = SPIN[i % SPIN.length]; await sleep(80); }
         el.innerHTML = y; continue;
+      }
+      if (type === "task") { // ["task", while, async () => steps]: spinner until the work settles, then its steps
+        const el = line(`<span class="sp">${SPIN[0]}</span> ${d(x)}`, "in");
+        let done = false, res;
+        Promise.resolve().then(y).then((r) => (res = r), () => (res = [er("request failed")])).finally(() => (done = true));
+        const t0 = Date.now(); // keep the spinner up briefly so a fast answer doesn't flash
+        for (let i = 0; !done || (!reduce && Date.now() - t0 < 450); i++) { if (g !== gen) return; el.firstChild.textContent = SPIN[i % SPIN.length]; await sleep(80); }
+        el.remove(); await play(res || [], g); continue;
       }
       if (type === "bar") {
         const el = line("", "in"), W = 20;
@@ -172,7 +201,7 @@ document.querySelectorAll("[data-fill]").forEach((el) => {
   // ---- the showcase: types and runs commands by itself, clears, and loops
   const SETS = [
     ["whoami", "cat role.txt", "cat education.txt", "cat studying.txt"],
-    ["./server_audit.sh", "nmap -sV lab.local"],
+    ["./server_audit.sh", "nmap -sV lab.local", "curl -I"],
     ["docker compose up -d", "systemctl status reelsmith", "systemctl status muse-studio"],
     ["ls projects/", "ls skills/", "./contact.sh"],
   ];
