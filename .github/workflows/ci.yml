@@ -29,7 +29,7 @@ jobs:
           node --check script.js
           node --check headers-grade.js
       - name: Security-header grader tests (shipped headers must grade A+)
-        run: node scripts/test-headers-grade.mjs .
+        run: node scripts/test-headers-grade.mjs
       - name: JSON config
         run: node -e "JSON.parse(require('fs').readFileSync('vercel.json','utf8'))"
       - name: No secrets committed

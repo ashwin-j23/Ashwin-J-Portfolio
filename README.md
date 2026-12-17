@@ -25,7 +25,7 @@ Plain HTML / CSS / JavaScript — no framework, no build step.
 ```bash
 python3 -m http.server 5500   # then open http://localhost:5500
 node scripts/check-site.mjs . # run the same checks as CI
-node scripts/test-headers-grade.mjs .
+node scripts/test-headers-grade.mjs
 ```
 
 ## Deploy

@@ -1,13 +1,14 @@
 // Tests for headers-grade.js (no dependencies): node scripts/test-headers-grade.mjs
+// Reads files from the repo root next to this script, never from a path given on the command line.
 // Also checks that the headers we actually ship (vercel.json and _headers) grade A+ and agree.
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 
-const ROOT = resolve(process.argv[2] || ".");
+const repoFile = (name) => fileURLToPath(new URL("../" + name, import.meta.url));
 const require = createRequire(import.meta.url);
-const { gradeHeaders, parseCsp } = require(resolve(ROOT, "headers-grade.js"));
+const { gradeHeaders, parseCsp } = require(repoFile("headers-grade.js"));
 
 let failed = 0;
 const test = (name, fn) => {
@@ -16,11 +17,11 @@ const test = (name, fn) => {
 };
 
 // Headers shipped on every page
-const vercel = JSON.parse(readFileSync(resolve(ROOT, "vercel.json"), "utf8"));
+const vercel = JSON.parse(readFileSync(repoFile("vercel.json"), "utf8"));
 const shipped = Object.fromEntries(vercel.headers.find((h) => h.source === "/(.*)").headers.map((h) => [h.key, h.value]));
 const netlify = {};
 let inRoot = false;
-for (const line of readFileSync(resolve(ROOT, "_headers"), "utf8").split("\n")) {
+for (const line of readFileSync(repoFile("_headers"), "utf8").split("\n")) {
   if (/^\S/.test(line)) inRoot = line.trim() === "/*";
   else if (inRoot && line.includes(":")) { const i = line.indexOf(":"); netlify[line.slice(0, i).trim()] = line.slice(i + 1).trim(); }
 }
